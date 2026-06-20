@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockTest — Quiz</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        #0d0f1a;
+            --panel:     #141628;
+            --border:    #252847;
+            --accent:    #6c63ff;
+            --accent2:   #a78bfa;
+            --glow:      rgba(108,99,255,.35);
+            --text:      #e8e6ff;
+            --muted:     #7b78a8;
+            --error:     #ff6b8a;
+            --success:   #4ade80;
+            --input-bg:  #1a1d35;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Inter', sans-serif;
+            color: var(--text);
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Ambient blobs */
+        .blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(90px);
+            opacity: .25;
+            pointer-events: none;
+            animation: drift 12s ease-in-out infinite alternate;
+        }
+        .blob-1 { width: 420px; height: 420px; background: #6c63ff; top: -120px; left: -100px; }
+        .blob-2 { width: 320px; height: 320px; background: #a78bfa; bottom: -80px; right: -80px; animation-delay: -6s; }
+
+        @keyframes drift {
+            from { transform: translate(0,0) scale(1); }
+            to   { transform: translate(30px,20px) scale(1.08); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            padding: 0 20px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #6c63ff22, #a78bfa22);
+            border: 1px solid #6c63ff44;
+            border-radius: 50px;
+            padding: 6px 14px;
+        }
+
+        .badge span { font-size: 13px; font-weight: 600; color: var(--accent2); }
+
+        .progress-bar {
+            width: 200px;
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            transition: width 0.3s ease;
+        }
+
+        .score-box {
+            background: linear-gradient(135deg, #6c63ff20, #a78bfa20);
+            border: 1px solid #6c63ff40;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 13px;
+            color: var(--accent2);
+            font-weight: 600;
+        }
+
+        /* Quiz Card */
+        .quiz-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 0 60px rgba(108,99,255,.12), 0 20px 60px rgba(0,0,0,.5);
+        }
+
+        .question-counter {
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 12px;
+        }
+
+        .question-text {
+            font-family: 'Sora', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            line-height: 1.4;
+            margin-bottom: 28px;
+            color: var(--text);
+        }
+
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .option {
+            background: var(--input-bg);
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            cursor: pointer;
+            font-size: 15px;
+            color: var(--text);
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .option-indicator {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            transition: all 0.25s ease;
+            flex-shrink: 0;
+        }
+
+        .option:hover:not(.disabled) {
+            border-color: var(--accent);
+            background: rgba(108, 99, 255, 0.1);
+        }
+
+        .option.selected .option-indicator {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .option.correct {
+            border-color: var(--success);
+            background: rgba(74, 222, 128, 0.1);
+        }
+
+        .option.correct .option-indicator {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .option.wrong {
+            border-color: var(--error);
+            background: rgba(255, 107, 138, 0.1);
+        }
+
+        .option.wrong .option-indicator {
+            background: var(--error);
+            border-color: var(--error);
+        }
+
+        .option.disabled {
+            pointer-events: none;
+            opacity: 0.8;
+        }
+
+        .option-text {
+            flex: 1;
+        }
+
+        .option.correct::after,
+        .option.wrong::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            right: 20px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        .option.correct::after {
+            content: '✓';
+            color: var(--success);
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .option.wrong::after {
+            content: '✗';
+            color: var(--error);
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        /* Buttons */
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 32px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-family: 'Sora', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            letter-spacing: .02em;
+            transition: opacity .2s, transform .15s, box-shadow .2s;
+            box-shadow: 0 4px 24px var(--glow);
+        }
+
+        .btn:hover:not(:disabled) { opacity: .92; transform: translateY(-1px); }
+        .btn:active:not(:disabled) { transform: translateY(0); }
+        .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+        .btn.secondary {
+            background: transparent;
+            border: 1.5px solid var(--border);
+            color: var(--text);
+            box-shadow: none;
+        }
+
+        .btn.secondary:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent2);
+        }
+
+        /* Result Screen */
+        .result-screen {
+            display: none;
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .result-screen.show {
+            display: block;
+        }
+
+        .quiz-card.show-result {
+            padding: 60px 40px;
+        }
+
+        .result-icon {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(135deg, #4ade8030, #4ade8015);
+            border: 2px solid #4ade8060;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 28px;
+            font-size: 48px;
+            animation: pop 0.5s cubic-bezier(.34,1.56,.64,1);
+        }
+
+        @keyframes pop {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .result-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, #fff, #4ade80);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .result-subtitle {
+            color: var(--muted);
+            font-size: 15px;
+            margin-bottom: 32px;
+        }
+
+        .score-display {
+            background: linear-gradient(135deg, #6c63ff22, #a78bfa22);
+            border: 1px solid #6c63ff44;
+            border-radius: 16px;
+            padding: 32px 24px;
+            margin-bottom: 28px;
+        }
+
+        .score-number {
+            font-size: 56px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .score-text {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-box {
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent2);
+        }
+
+        /* Logout button */
+        .logout-btn {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            color: var(--muted);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 16px;
+        }
+
+        .logout-btn:hover {
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        @media (max-width: 600px) {
+            .header {
+                flex-direction: column;
+                gap: 16px;
+            }
+
+            .quiz-card {
+                padding: 24px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Ambient blobs -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="header" id="header">
+            <div class="header-left">
+                <div class="badge">
+                    <span>📝 MockTest</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+            <div class="score-box" id="scoreBox">Q1 of 80</div>
+        </div>
+
+        <!-- Quiz Card -->
+        <div class="quiz-card" id="quizCard">
+            <!-- Question -->
+            <div id="questionContainer">
+                <div class="question-counter" id="questionCounter"></div>
+                <div class="question-text" id="questionText"></div>
+                <div class="options-container" id="optionsContainer"></div>
+                <div class="button-group">
+                    <button class="btn secondary" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+                    <button class="btn" id="nextBtn" onclick="nextQuestion()">Next →</button>
+                </div>
+            </div>
+
+            <!-- Result Screen -->
+            <div class="result-screen" id="resultScreen">
+                <div class="result-icon">🎉</div>
+                <div class="result-title" id="resultTitle">Quiz Complete!</div>
+                <div class="result-subtitle" id="resultSubtitle">Here's how you performed</div>
+                
+                <div class="score-display">
+                    <div class="score-number" id="finalScore">0/80</div>
+                    <div class="score-text">Your Score</div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Correct</div>
+                        <div class="stat-value" id="correctCount">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Wrong</div>
+                        <div class="stat-value" id="wrongCount">0</div>
+                    </div>
+                </div>
+
+                <button class="btn" onclick="retakeQuiz()">Retake Quiz 🔄</button>
+                <button class="logout-btn" onclick="logout()">Sign Out</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Quiz Questions Database
+        const questions = [
+            {question: "If ω is an imaginary cube root of unity, then the value of (1 - ω + ω²)⁵ + (1 + ω - ω²)⁵ is:", options: ['32', '-32', '64', '0'], correct: 0},
+            {question: "The value of lim(x→0) (eˢⁱⁿˣ - 1)/x is equal to:", options: ['0', '1', 'e', 'Does not exist'], correct: 1},
+            {question: "What is the value of the integral ∫ 1/(x(1 + ln x)) dx?", options: ['ln|x(1 + ln x)| + c', 'ln|1 + ln x| + c', '1/(1+ln x)² + c', 'tan⁻¹(ln x) + c'], correct: 1},
+            {question: "The matrix A = [1 2; 3 4] is reduced to an upper triangular matrix using row equivalent operations. The resulting matrix could be:", options: ['[1, 2; 0, -2]', '[1, 0; 0, 4]', '[0, 2; 3, 4]', '[1, 2; 0, 2]'], correct: 0},
+            {question: "The general solution of the differential equation dy/dx = y/x is:", options: ['y = cx', 'y = c/x', 'x² + y² = c', 'y = eˣ + c'], correct: 0},
+            {question: "If a and b are two unit vectors such that a + b is also a unit vector, then the angle between them is:", options: ['30°', '60°', '90°', '120°'], correct: 3},
+            {question: "The eccentricity of the ellipse 9x² + 25y² = 225 is:", options: ['3/5', '4/5', '16/25', '5/4'], correct: 1},
+            {question: "The number of terms in the expansion of (x + y + z)¹⁰ is:", options: ['11', '55', '66', '110'], correct: 1},
+            {question: "If A is a square matrix of order 3 and |A| = 4, then the value of |2A| is:", options: ['8', '12', '32', '64'], correct: 2},
+            {question: "The domain of the function f(x) = √(4 - x²) is:", options: ['(-2, 2)', '[-2, 2]', '(-∞, -2] ∪ [2, ∞)', '[0, 2]'], correct: 1},
+            {question: "The value of sin⁻¹(sin(2π/3)) is:", options: ['2π/3', 'π/3', '-π/3', '4π/3'], correct: 1},
+            {question: "The line y = mx + 1 is a tangent to the parabola y² = 4x if the value of m is:", options: ['1', '2', '1/2', '3'], correct: 0},
+            {question: "If the roots of the equation x² - bx + c = 0 are two consecutive integers, then b² - 4c is equal to:", options: ['0', '1', '2', '4'], correct: 1},
+            {question: "The derivative of sec⁻¹x with respect to x is:", options: ['1/(x√(x²-1))', '1/√(1-x²)', '1/(1+x²)', '-1/(x√(x²-1))'], correct: 0},
+            {question: "The area bounded by the curve y = x² and the line y = 4 in the first quadrant is:", options: ['16/3', '8/3', '4/3', '32/3'], correct: 0},
+            {question: "The perpendicular distance from the point (1, 2, 3) to the plane 2x - 2y + z + 3 = 0 is:", options: ['1 unit', '2 units', '4/3 units', '3 units'], correct: 2},
+            {question: "If P(A) = 0.4, P(B) = 0.5, and A and B are independent events, then P(A ∪ B) is:", options: ['0.9', '0.2', '0.7', '0.1'], correct: 2},
+            {question: "The component of vector a = 2î + 3ĵ along the direction of î + ĵ is:", options: ['5/√2', '5', '1/√2', '√13'], correct: 0},
+            {question: "The value of ∫₀^(π/2) (sin x)/(sin x + cos x) dx is:", options: ['π', 'π/2', 'π/4', '0'], correct: 2},
+            {question: "The radius of the circle x² + y² - 4x + 6y - 12 = 0 is:", options: ['3', '4', '5', '25'], correct: 2},
+            {question: "If the matrix [k, 2; 2, k] is singular, then the possible values of k are:", options: ['± 2', '± 4', '0', '± 1'], correct: 0},
+            {question: "A projectile is fired such that its maximum horizontal range is equal to four times its maximum height. The angle of projection is:", options: ['30°', '45°', '60°', '90°'], correct: 1},
+            {question: "Two bodies of masses M and 4M are moving with equal kinetic energies. The ratio of their linear momenta is:", options: ['1 : 4', '4 : 1', '1 : 2', '2 : 1'], correct: 2},
+            {question: "An escape velocity of a body from the earth surface is Ve. If a body is thrown with a velocity 2Ve, its velocity in interstellar space where gravity is negligible will be:", options: ['Ve', '√3·Ve', '√5·Ve', 'Zero'], correct: 1},
+            {question: "A capillary tube of radius r is dipped in water and the water rises to a height h. If the capillary tube is cut to half its original height above the liquid level, then:", options: ['Water will overflow like a fountain', 'Water will rise to the top and stay there with an adjusted radius of curvature', 'Water will not rise at all', 'Water will overflow slowly down the sides'], correct: 1},
+            {question: "The sound intensity level increases by 2 Bel. The actual physical intensity of the sound increases by a factor of:", options: ['2', '20', '100', '1000'], correct: 2},
+            {question: "A source of sound moves towards a stationary observer with a speed equal to half the speed of sound (v/2). If the frequency emitted is f, the apparent frequency heard by the observer is:", options: ['2f', 'f/2', '1.5f', '4f'], correct: 0},
+            {question: "An ideal gas heat engine operates in a Carnot cycle between 227°C and 127°C. It absorbs 6×10⁴ cal of heat at the higher temperature. The amount of heat converted into work is:", options: ['1.2 × 10⁴ cal', '4.8 × 10⁴ cal', '3.5 × 10⁴ cal', '2.4 × 10⁴ cal'], correct: 0},
+            {question: "A refrigerator is placed inside a closed room. If the door of the refrigerator is kept wide open, the temperature of the room will:", options: ['Decrease', 'Increase', 'Remain strictly unchanged', 'Decrease first and then increase'], correct: 1},
+            {question: "A convex lens of focal length 20 cm is placed coaxially in contact with a concave lens of focal length 25 cm. The power of the combination is:", options: ['+1 D', '-1 D', '+9 D', '-9 D'], correct: 0},
+            {question: "In a Young's double-slit experiment, if the distance between the slits is halved and the distance between the slits and screen is doubled, the fringe width becomes:", options: ['Doubled', 'Halved', 'Four times', 'Unchanged'], correct: 2},
+            {question: "Three capacitors of capacities 3 µF, 9 µF, and 18 µF are connected in series. The equivalent capacitance of the system is:", options: ['30 µF', '2 µF', '4.5 µF', '6 µF'], correct: 1},
+            {question: "A wire of resistance R is stretched uniformly to double its original length. Its new resistance will be:", options: ['2R', 'R/2', '4R', 'R/4'], correct: 2},
+            {question: "A galvanometer of resistance 50 ohms gives full-scale deflection for a current of 1 mA. To convert it into an ammeter reading up to 1 A, the shunt resistance required is approx:", options: ['0.05 ohms', '0.5 ohms', '5 ohms', '50 ohms'], correct: 0},
+            {question: "When a charged particle moves through a uniform magnetic field perpendicular to its velocity, its:", options: ['Kinetic energy changes but momentum is constant', 'Momentum changes but kinetic energy is constant', 'Both kinetic energy and momentum change', 'Both kinetic energy and momentum are constant'], correct: 1},
+            {question: "In an AC circuit containing an inductance L and a capacitance C in series, resonance occurs when the angular frequency ω is equal to:", options: ['√LC', '1/√LC', 'LC', '1 / LC'], correct: 1},
+            {question: "The work function of a metal surface is 2.0 eV. If light of photon energy 3.5 eV falls on it, the maximum kinetic energy of the emitted photoelectrons is:", options: ['5.5 eV', '1.5 eV', '2.0 eV', 'Zero'], correct: 1},
+            {question: "The half-life of a radioactive substance is 4 days. What fraction of the original substance remains undecayed after 12 days?", options: ['1/4', '1/8', '1/16', '7/8'], correct: 1},
+            {question: "According to Bohr's theory, the radius of the electron orbit in a hydrogen atom varies with the principal quantum number n as:", options: ['r ∝ n', 'r ∝ n²', 'r ∝ 1/n', 'r ∝ 1/n²'], correct: 1},
+            {question: "A simple pendulum has a time period T on the surface of the Earth. If it is taken to a planet where both the mass and radius are double that of the Earth, its new time period will be:", options: ['√2·T', 'T / √2', '2T', 'T'], correct: 0},
+            {question: "The dimensional formula for the universal gravitational constant (G) is:", options: ['[M⁻¹ L³ T⁻²]', '[M¹ L³ T⁻²]', '[M⁻¹ L² T⁻¹]', '[M⁻² L³ T⁻²]'], correct: 0},
+            {question: "Two long, parallel wires carrying currents in opposite directions will:", options: ['Attract each other', 'Repel each other', 'Exert no force on each other', 'Rotate perpendicular to each other'], correct: 1},
+            {question: "In the compound Magnesium Nitride (Mg₃N₂), the oxidation state of Nitrogen is:", options: ['+3', '-3', '-2', '+5'], correct: 1},
+            {question: "The shape and bond angle of a methane (CH₄) molecule are respectively:", options: ['Trigonal planar, 120°', 'Tetrahedral, 109.5°', 'Pyramidal, 107°', 'Linear, 180°'], correct: 1},
+            {question: "Which of the following elements has the highest electron affinity?", options: ['Fluorine', 'Chlorine', 'Bromine', 'Iodine'], correct: 1},
+            {question: "During the extraction of Iron in the blast furnace, Limestone (CaCO₃) is added primarily to act as a:", options: ['Reducing agent', 'Catalyst', 'Flux to remove acidic silica impurities', 'Slag'], correct: 2},
+            {question: "Which of the following compounds will give a positive Iodoform test?", options: ['Methanol', 'Ethanol', 'Benzophenone', 'Diethyl ether'], correct: 1},
+            {question: "In the manufacturing of Steel by the Open-Hearth process, if the impurities are acidic (like Si, P), the lining used is:", options: ['Silica (SiO₂)', 'Calcined Dolomite (CaO · MgO)', 'Fire clay', 'Carbon bricks'], correct: 1},
+            {question: "Ordinary Portland Cement (OPC) differs from Pozzolana Portland Cement (PPC) primarily because PPC contains added pozzolanic materials which:", options: ['Speed up initial setting time dramatically', 'Improve long-term hydraulic strength and chemical resistance', 'Give it a bright white color', 'Make it expand upon cooling'], correct: 1},
+            {question: "What is the volume occupied by 4.4 grams of CO₂ gas at standard temperature and pressure (STP)?", options: ['22.4 liters', '2.24 liters', '11.2 liters', '44.0 liters'], correct: 1},
+            {question: "When Phenol is heated with Zinc dust, the major product obtained is:", options: ['Benzene', 'Toluene', 'Phenoxide ion', 'Cyclohexane'], correct: 0},
+            {question: "According to Le Chatelier's principle, an increase in pressure will favor the forward reaction in which equilibrium?", options: ['H₂(g) + I₂(g) ⇌ 2HI(g)', 'N₂(g) + 3H₂(g) ⇌ 2NH₃(g)', 'PCl₅(g) ⇌ PCl₃(g) + Cl₂(g)', 'N₂O₄(g) ⇌ 2NO₂(g)'], correct: 1},
+            {question: "The conjugate base of H₂SO₄ is:", options: ['SO₄²⁻', 'HSO₄⁻', 'H₃SO₄⁺', 'SO₃'], correct: 1},
+            {question: "Which quantum number determines the orientation of an atomic orbital in space?", options: ['Principal (n)', 'Azimuthal (l)', 'Magnetic (m)', 'Spin (s)'], correct: 2},
+            {question: "Nitrobenzene on reduction with Tin (Sn) and concentrated Hydrochloric acid (HCl) gives:", options: ['Aniline', 'Azobenzene', 'Hydrazobenzene', 'Phenylhydroxylamine'], correct: 0},
+            {question: "Copper matte, obtained during the pyrometallurgy of copper, primarily consists of:", options: ['Cu₂S and FeS', 'CuO and FeO', 'Cu₂S and Cu₂O', 'Cu metal and SiO₂'], correct: 0},
+            {question: "The primary standard substance used in volumetric analysis to standardize acids is:", options: ['Sodium hydroxide (NaOH)', 'Anhydrous sodium carbonate (Na₂CO₃)', 'Concentrated HCl', 'Potassium permanganate (KMnO₄)'], correct: 1},
+            {question: "Which of the following contains an ester functional group?", options: ['CH₃COCH₃', 'CH₃COOCH₃', 'CH₃COOH', 'CH₃CHO'], correct: 1},
+            {question: "The pH of a 10⁻³ M aqueous solution of NaOH at 25°C is:", options: ['3', '11', '7', '14'], correct: 1},
+            {question: "The catalyst used in the manufacturing of Nitric Acid by Ostwald's process is:", options: ['Finely divided Iron', 'Platinized Asbestos or Platinum gauze', 'Nickel', 'Vanadium pentoxide (V₂O₅)'], correct: 1},
+            {question: "Lucas reagent is a mixture of:", options: ['Dilute HCl and anhydrous ZnCl₂', 'Concentrated HCl and anhydrous ZnCl₂', 'Concentrated HNO₃ and H₂SO₄', 'Pd with BaSO₄'], correct: 1},
+            {question: "Which law states that at constant temperature, the solubility of a gas in a liquid is directly proportional to its partial pressure?", options: ['Boyle\'s Law', 'Raoult\'s Law', 'Henry\'s Law', 'Dalton\'s Law'], correct: 2},
+            {question: "The IUPAC name of CH₃-CH(CH₃)-CH₂-COOH is:", options: ['2-Methylbutanoic acid', '3-Methylbutanoic acid', 'Isovaleric acid', '3-Methylpropanoic acid'], correct: 1},
+            {question: "Neither of the two candidates ________ completed his registration form yet.", options: ['have', 'has', 'are', 'were'], correct: 1},
+            {question: "Choose the word that is closest in meaning to the word: EPHEMERAL", options: ['Eternal', 'Short-lived', 'Giant', 'Beautiful'], correct: 1},
+            {question: "Identify the correct passive voice of: 'The mechanic is repairing my scooter.'", options: ['My scooter was being repaired by the mechanic.', 'My scooter is repaired by the mechanic.', 'My scooter is being repaired by the mechanic.', 'My scooter has been repaired by the mechanic.'], correct: 2},
+            {question: "He crossed the river ________ a small wooden boat.", options: ['by', 'on', 'inside', 'in'], correct: 3},
+            {question: "If she ________ hard, she would have passed the scholarship selection test last year.", options: ['studied', 'has studied', 'had studied', 'would study'], correct: 2},
+            {question: "Select the antonym of the word: COMPASSIONATE", options: ['Kind', 'Cruel', 'Empathetic', 'Indifferent'], correct: 1},
+            {question: "The teacher made the students ________ the entire classroom assignment before the bell rang.", options: ['rewrite', 'to rewrite', 'rewriting', 'rewritten'], correct: 0},
+            {question: "Identify the correctly spelled word:", options: ['Bureaucracy', 'Burocracy', 'Bureaucracy', 'Beauracracy'], correct: 0},
+            {question: "He is ________ honest man who always speaks ________ truth.", options: ['a, the', 'an, a', 'an, the', 'a, a'], correct: 2},
+            {question: "The news of the accident ________ broadcasted live across all channels yesterday evening.", options: ['were', 'was', 'are', 'have been'], correct: 1},
+            {question: "Choose the appropriate meaning of the idiom: 'To burn the midnight oil'", options: ['To waste fuel needlessly', 'To work or study late into the night', 'To wake up early in the morning', 'To cause a fire accident'], correct: 1},
+            {question: "Change into reported speech: Ram said to me, 'Where are you going?'", options: ['Ram told me where I was going.', 'Ram asked me where was I going.', 'Ram asked me where I was going.', 'Ram questioned me that where I am going.'], correct: 2},
+            {question: "He behaves as if he ________ everything about artificial intelligence.", options: ['knows', 'knew', 'has known', 'knowing'], correct: 1},
+            {question: "Scarcely had I stepped out of the examination hall ________ it started raining heavily.", options: ['than', 'then', 'when', 'that'], correct: 2},
+            {question: "People who are pessimistic usually look at the ________ side of things.", options: ['bright', 'dark', 'realistic', 'clear'], correct: 1},
+            {question: "I am looking forward to ________ you at the university orientation program.", options: ['meet', 'meeting', 'met', 'have met'], correct: 1},
+            {question: "What is the synonym of METICULOUS?", options: ['Careless', 'Precise and thorough', 'Sluggish', 'Creative'], correct: 1}
+        ];
+
+        // State
+        let currentQuestion = 0;
+        let answers = new Array(questions.length).fill(-1);
+        let isAnswered = false;
+        let quizStarted = true;
+
+        // DOM Elements
+        const quizCard = document.getElementById('quizCard');
+        const questionContainer = document.getElementById('questionContainer');
+        const resultScreen = document.getElementById('resultScreen');
+        const questionCounter = document.getElementById('questionCounter');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const scoreBox = document.getElementById('scoreBox');
+        const progressFill = document.getElementById('progressFill');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        // Initialize
+        function loadQuestion() {
+            const question = questions[currentQuestion];
+            questionCounter.textContent = `Question ${currentQuestion + 1} of ${questions.length}`;
+            questionText.textContent = question.question;
+
+            optionsContainer.innerHTML = '';
+            question.options.forEach((option, index) => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'option';
+                optionDiv.innerHTML = `
+                    <div class="option-indicator"></div>
+                    <span class="option-text">${option}</span>
+                `;
+
+                // If answer already selected
+                if (answers[currentQuestion] === index) {
+                    optionDiv.classList.add('selected');
+                }
+
+                // Show correct/wrong if answered
+                if (isAnswered) {
+                    optionDiv.classList.add('disabled');
+                    if (index === question.correct) {
+                        optionDiv.classList.add('correct');
+                    } else if (answers[currentQuestion] === index && answers[currentQuestion] !== question.correct) {
+                        optionDiv.classList.add('wrong');
+                    }
+                }
+
+                optionDiv.onclick = () => selectOption(index, optionDiv);
+                optionsContainer.appendChild(optionDiv);
+            });
+
+            // Update progress
+            updateProgress();
+            updateButtons();
+        }
+
+        function selectOption(index, optionDiv) {
+            if (isAnswered) return; // Already answered
+
+            answers[currentQuestion] = index;
+            const question = questions[currentQuestion];
+            isAnswered = true;
+
+            // Remove previous selection
+            document.querySelectorAll('.option').forEach(opt => opt.classList.remove('selected'));
+
+            // Mark all options as disabled
+            document.querySelectorAll('.option').forEach(opt => opt.classList.add('disabled'));
+
+            // Show feedback
+            if (index === question.correct) {
+                optionDiv.classList.add('correct');
+                optionDiv.classList.add('selected');
+            } else {
+                optionDiv.classList.add('wrong');
+                // Also highlight the correct answer
+                const correctOption = document.querySelectorAll('.option')[question.correct];
+                correctOption.classList.add('correct');
+            }
+
+            updateButtons();
+        }
+
+        function nextQuestion() {
+            if (currentQuestion < questions.length - 1) {
+                currentQuestion++;
+                isAnswered = answers[currentQuestion] !== -1;
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestion > 0) {
+                currentQuestion--;
+                isAnswered = answers[currentQuestion] !== -1;
+                loadQuestion();
+            }
+        }
+
+        function updateProgress() {
+            const progress = ((currentQuestion + 1) / questions.length) * 100;
+            progressFill.style.width = progress + '%';
+            scoreBox.textContent = `Q${currentQuestion + 1} of ${questions.length}`;
+        }
+
+        function updateButtons() {
+            prevBtn.disabled = currentQuestion === 0;
+            nextBtn.disabled = !isAnswered;
+            if (currentQuestion === questions.length - 1 && isAnswered) {
+                nextBtn.textContent = 'Finish →';
+            } else {
+                nextBtn.textContent = 'Next →';
+            }
+        }
+
+        function showResults() {
+            const correct = answers.filter((ans, idx) => ans === questions[idx].correct).length;
+            const wrong = questions.length - correct;
+            const percentage = Math.round((correct / questions.length) * 100);
+
+            document.getElementById('finalScore').textContent = `${correct}/${questions.length}`;
+            document.getElementById('correctCount').textContent = correct;
+            document.getElementById('wrongCount').textContent = wrong;
+            document.getElementById('resultTitle').textContent = getResultMessage(percentage);
+
+            questionContainer.style.display = 'none';
+            resultScreen.classList.add('show');
+            quizCard.classList.add('show-result');
+            progressFill.style.width = '100%';
+        }
+
+        function getResultMessage(percentage) {
+            if (percentage === 100) return '🌟 Perfect Score!';
+            if (percentage >= 80) return '🎯 Excellent!';
+            if (percentage >= 60) return '👍 Good Job!';
+            if (percentage >= 40) return '📚 Keep Practicing!';
+            return '💪 Try Again!';
+        }
+
+        function retakeQuiz() {
+            currentQuestion = 0;
+            answers = new Array(questions.length).fill(-1);
+            isAnswered = false;
+            questionContainer.style.display = 'block';
+            resultScreen.classList.remove('show');
+            quizCard.classList.remove('show-result');
+            loadQuestion();
+        }
+
+        function logout() {
+            window.location.href = 'index.html';
+        }
+
+        // Load first question
+        loadQuestion();
+    </script>
+</body>
+</html>
